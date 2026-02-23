@@ -947,6 +947,39 @@ class PyLinter(
             self.config.ignore_patterns,
             self._ignore_paths,
         )
+
+        # Filter for only git-tracked files if requested
+        if self.config.only_tracked_files:
+            from pylint.lint.expand_modules import _get_git_tracked_files
+
+            tracked_files = _get_git_tracked_files()
+
+            if tracked_files is None:
+                # gitpython not installed or not in a git repo - fatal error
+                try:
+                    import git  # noqa: F401
+
+                    error_msg = "The --only-tracked-files option requires being run from within a git repository"
+                except ImportError:
+                    error_msg = "The --only-tracked-files option requires gitpython to be installed. Install with: pip install gitpython"
+                self.set_current_module("only-tracked-files")
+                self.add_message("fatal", args=error_msg)
+                # Return empty result to stop processing
+                return {}
+            # Filter results to only include tracked files
+            filtered_result = {}
+            for filepath, descr in result.items():
+                normalized_path = os.path.normpath(os.path.abspath(filepath))
+                # Keep tracked files or files explicitly marked as ignored
+                if normalized_path in tracked_files or descr["isignored"]:
+                    filtered_result[filepath] = descr
+                else:
+                    # Mark as ignored since it's not tracked
+                    descr_copy = descr.copy()
+                    descr_copy["isignored"] = True
+                    filtered_result[filepath] = descr_copy
+            result = filtered_result
+
         for error in errors:
             message = modname = error["mod"]
             key = error["key"]

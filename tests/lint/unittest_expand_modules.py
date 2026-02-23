@@ -14,7 +14,11 @@ from pathlib import Path
 import pytest
 
 from pylint.checkers import BaseChecker
-from pylint.lint.expand_modules import _is_in_ignore_list_re, expand_modules
+from pylint.lint.expand_modules import (
+    _get_git_tracked_files,
+    _is_in_ignore_list_re,
+    expand_modules,
+)
 from pylint.testutils import CheckerTestCase, set_config
 from pylint.typing import MessageDefinitionTuple, ModuleDescriptionDict
 
@@ -346,3 +350,28 @@ class TestExpandModules(CheckerTestCase):
         }
         assert {k for k, v in modules.items() if not v["isignored"]} == expected_keys
         assert not errors
+
+
+def test_get_git_tracked_files_in_repo() -> None:
+    """Test _get_git_tracked_files in a git repository."""
+    # This test runs in the pylint repository itself
+    tracked_files = _get_git_tracked_files()
+
+    # Should return a set if we're in a git repo (which we are)
+    assert tracked_files is not None
+    assert isinstance(tracked_files, set)
+
+    # The test file itself should be tracked
+    this_file_abs = os.path.normpath(os.path.abspath(__file__))
+    assert this_file_abs in tracked_files
+
+
+def test_get_git_tracked_files_outside_repo(tmp_path: Path) -> None:
+    """Test _get_git_tracked_files outside a git repository."""
+    # Create a temporary directory that's not a git repo
+    non_repo_dir = tmp_path / "not_a_repo"
+    non_repo_dir.mkdir()
+
+    # Should return None when not in a git repository
+    tracked_files = _get_git_tracked_files(str(non_repo_dir))
+    assert tracked_files is None

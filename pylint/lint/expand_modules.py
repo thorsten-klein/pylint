@@ -47,6 +47,36 @@ def discover_package_path(modulepath: str, source_roots: Sequence[str]) -> str:
             return os.getcwd()
 
 
+def _get_git_tracked_files(path: str = ".") -> set[str] | None:
+    """Get set of absolute paths to git-tracked files.
+
+    Returns all files known to git (committed, staged, and modified tracked files).
+    Returns None if gitpython is not installed or not in a git repository.
+    """
+    try:
+        from git import InvalidGitRepositoryError, Repo
+    except ImportError:
+        # gitpython not installed
+        return None
+
+    try:
+        repo = Repo(path, search_parent_directories=True)
+        # Use git ls-files to get all tracked files
+        # This includes committed, staged, and modified tracked files
+        tracked_files = set()
+        git = repo.git
+        # Get all tracked files using git ls-files
+        files_output = git.ls_files()
+        for relative_path in files_output.splitlines():
+            # Convert to absolute path
+            file_path = os.path.join(repo.working_dir, relative_path)
+            tracked_files.add(os.path.normpath(file_path))
+        return tracked_files
+    except (InvalidGitRepositoryError, ValueError):
+        # Not in a git repository
+        return None
+
+
 def _is_in_ignore_list_re(element: str, ignore_list_re: list[Pattern[str]]) -> bool:
     """Determines if the element is matched in a regex ignore-list."""
     return any(file_pattern.match(element) for file_pattern in ignore_list_re)

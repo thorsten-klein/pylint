@@ -353,6 +353,18 @@ def _make_linter_options(linter: PyLinter) -> Options:
             },
         ),
         (
+            "only-tracked-files",
+            {
+                "type": "yn",
+                "metavar": "<y or n>",
+                "default": False,
+                "help": "Only check files that are tracked in git. "
+                "This includes committed, staged, and modified tracked files. "
+                "Untracked files will be ignored. "
+                "Requires gitpython to be installed and being run from within a git repository.",
+            },
+        ),
+        (
             "py-version",
             {
                 "default": sys.version_info[:2],
